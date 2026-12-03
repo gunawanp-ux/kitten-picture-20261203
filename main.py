@@ -26,13 +26,15 @@ EXPECTED_SIZE = (1024, 1024)
 def check_png(path):
     """Read the PNG header and return (width, height). Raises on bad data."""
     with open(path, "rb") as f:
-        header = f.read(33)
-    if len(header) < 33 or header[:8] != b"\x89PNG\r\n\x1a\n":
+        data = f.read()
+    if len(data) < 33 or data[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("not a PNG file")
-    if header[12:16] != b"IHDR":
+    if data[12:16] != b"IHDR":
         raise ValueError("missing PNG IHDR chunk")
-    width = int.from_bytes(header[16:20], "big")
-    height = int.from_bytes(header[20:24], "big")
+    if b"IEND" not in data[-12:]:
+        raise ValueError("truncated PNG: no IEND chunk")
+    width = int.from_bytes(data[16:20], "big")
+    height = int.from_bytes(data[20:24], "big")
     return width, height
 
 
@@ -48,7 +50,8 @@ def main():
     width, height = check_png(DEST)
 
     print(f"wrote {DEST}")
-    print(f"format: PNG, dimensions: {width}x{height}, bytes: {size}")
+    print(f"format: PNG, dimensions: {width}x{height}, "
+          f"bytes: {size} ({size / 1024:.1f} KiB)")
 
     if (width, height) != EXPECTED_SIZE:
         print(f"error: expected {EXPECTED_SIZE[0]}x{EXPECTED_SIZE[1]}",
